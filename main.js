@@ -119,25 +119,63 @@ window.addEventListener('keyup', (e) => {
   }
 });
 
-// Touch controls (basic)
-let touchStartX = 0;
-canvas.addEventListener('touchstart', (e) => {
-  if (e.touches.length === 1) {
-    touchStartX = e.touches[0].clientX;
-    input.JUMP = true; input.jumpPressed = true; input.jumpHeld = true;
+// ===== TOUCH BUTTON CONTROLS =====
+function setupTouchControls() {
+  const btnLeft = document.getElementById('btn-left');
+  const btnRight = document.getElementById('btn-right');
+  const btnJump = document.getElementById('btn-jump');
+  const btnDuck = document.getElementById('btn-duck');
+  const btnAttack = document.getElementById('btn-attack');
+
+  const buttons = [btnLeft, btnRight, btnJump, btnDuck, btnAttack];
+
+  // Prevent default touch behaviors on buttons
+  buttons.forEach(btn => {
+    if (!btn) return;
+    btn.addEventListener('touchstart', (e) => {
+      e.preventDefault();
+      pressTouchBtn(btn);
+    }, { passive: false });
+    btn.addEventListener('touchend', (e) => {
+      e.preventDefault();
+      releaseTouchBtn(btn);
+    }, { passive: false });
+    btn.addEventListener('touchcancel', (e) => releaseTouchBtn(btn), { passive: true });
+    // Mouse support for testing on desktop
+    btn.addEventListener('mousedown', (e) => { e.preventDefault(); pressTouchBtn(btn); });
+    btn.addEventListener('mouseup', (e) => releaseTouchBtn(btn));
+    btn.addEventListener('mouseleave', (e) => releaseTouchBtn(btn));
+  });
+
+  function pressTouchBtn(btn) {
+    if (!btn) return;
+    btn.classList.add('pressed');
+    const id = btn.id;
+    if (id === 'btn-left') { input.LEFT = true; input.RIGHT = false; }
+    else if (id === 'btn-right') { input.RIGHT = true; input.LEFT = false; }
+    else if (id === 'btn-jump') { input.UP = true; input.JUMP = true; input.jumpPressed = true; input.jumpHeld = true; }
+    else if (id === 'btn-duck') { input.DOWN = true; }
+    else if (id === 'btn-attack') { input.ACTION = true; }
   }
-}, { passive: true });
-canvas.addEventListener('touchmove', (e) => {
-  if (e.touches.length === 1) {
-    const dx = e.touches[0].clientX - touchStartX;
-    input.LEFT = dx < -30;
-    input.RIGHT = dx > 30;
+
+  function releaseTouchBtn(btn) {
+    if (!btn) return;
+    btn.classList.remove('pressed');
+    const id = btn.id;
+    if (id === 'btn-left') input.LEFT = false;
+    else if (id === 'btn-right') input.RIGHT = false;
+    else if (id === 'btn-jump') { input.UP = false; input.JUMP = false; input.jumpHeld = false; }
+    else if (id === 'btn-duck') input.DOWN = false;
+    else if (id === 'btn-attack') input.ACTION = false;
   }
-}, { passive: true });
-canvas.addEventListener('touchend', () => {
-  input.LEFT = false; input.RIGHT = false;
-  input.JUMP = false; input.jumpHeld = false;
-});
+}
+
+// Initialize touch controls after DOM ready
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', setupTouchControls);
+} else {
+  setupTouchControls();
+}
 
 // ============ STATE MACHINE ============
 function changeState(newState) {
