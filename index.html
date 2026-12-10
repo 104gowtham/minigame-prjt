@@ -27,6 +27,33 @@
     <div id="overlay-content"></div>
   </div>
   <div id="achievement-toast" class="hidden" aria-live="polite"></div>
+
+  <!-- Mobile Touch Controls -->
+  <div id="touch-controls" class="hidden">
+    <!-- Left side: Movement -->
+    <div id="touch-left" class="touch-zone">
+      <button id="btn-left" class="touch-btn" aria-label="Move Left">
+        <svg viewBox="0 0 24 24" width="28" height="28"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="btn-right" class="touch-btn" aria-label="Move Right">
+        <svg viewBox="0 0 24 24" width="28" height="28"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+
+    <!-- Right side: Jump/Duck/Attack in triangle (YouTube play style) -->
+    <div id="touch-right" class="touch-zone">
+      <button id="btn-jump" class="touch-btn touch-btn-main" aria-label="Jump">
+        <svg viewBox="0 0 24 24" width="32" height="32"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="btn-duck" class="touch-btn touch-btn-side" aria-label="Duck/Slide">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 5v14M5 19h14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+      <button id="btn-attack" class="touch-btn touch-btn-side" aria-label="Attack/Action">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
+    </div>
+  </div>
+
   <script type="module" src="./main.js"></script>
 </body>
 </html>
