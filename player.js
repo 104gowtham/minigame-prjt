@@ -212,11 +212,13 @@ export class Player {
   handleSlide(dt) {
     const { DOWN, LEFT, RIGHT } = this.input;
     const moving = LEFT || RIGHT;
+    const moveDir = RIGHT ? 1 : LEFT ? -1 : 0;
 
-    // Start slide
+    // Start slide - use movement direction, not facing
     if (DOWN && moving && this.onGround && this.state !== PlayerState.SLIDE && this.stamina >= PlayerConstants.SLIDE_COST) {
       this.state = PlayerState.SLIDE;
-      this.vel.x = this.facing * PlayerConstants.SLIDE_SPEED;
+      this.vel.x = moveDir * PlayerConstants.SLIDE_SPEED;
+      this.facing = moveDir; // Update facing to slide direction
       this.slideTimer = PlayerConstants.SLIDE_DURATION;
       this.stamina -= PlayerConstants.SLIDE_COST;
       this.squash = 0.5;
@@ -232,7 +234,8 @@ export class Player {
       if (Math.abs(this.vel.x) <= maxChange) this.vel.x = 0;
       else this.vel.x -= Math.sign(this.vel.x) * maxChange;
 
-      if (this.slideTimer <= 0 || !this.onGround) {
+      // Exit slide: timer expired OR airborne OR hit wall
+      if (this.slideTimer <= 0 || !this.onGround || this.onWall) {
         this.state = PlayerState.IDLE;
         this.wasSliding = false;
       }
