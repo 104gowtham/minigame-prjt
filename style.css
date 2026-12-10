@@ -1,64 +1,133 @@
 :root {
-  --bg: #dbe8d6;
-  --panel: rgba(16, 22, 18, 0.72);
-  --ink: #f4f7ef;
-  --accent: #8dff5a;
+  --bg: #0d0d0d;
+  --fg: #e8e8e8;
+  --muted: #666;
+  --accent: #ffd700;
+  --souls: #ff6b35;
+  --blood: #8b0000;
+  --panel: rgba(10, 10, 10, 0.92);
+  --panel-border: #2a2a2a;
+  --biome-desert: #c19a6b;
+  --biome-jungle: #2d5a27;
+  --biome-caves: #5a4a6e;
+  --biome-volcano: #8b2500;
 }
 
-* {
-  box-sizing: border-box;
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%; overflow: hidden; touch-action: none;
+  background: var(--bg); color: var(--fg);
+  font-family: "Space Mono", monospace;
+  -webkit-font-smoothing: antialiased;
 }
 
-html,
-body {
-  margin: 0;
-  width: 100%;
-  height: 100%;
-  overflow: hidden;
-  font-family: "Space Grotesk", sans-serif;
-  background: radial-gradient(circle at top, #f3f7ee 0%, #b7ccb0 48%, #8ea98a 100%);
-}
-
-#c {
+#game {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100vw; height: 100vh;
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+#ui {
+  position: fixed; inset: 0; pointer-events: none; z-index: 10;
 }
 
 #hud {
-  position: fixed;
-  top: 18px;
-  left: 18px;
-  z-index: 10;
-  max-width: min(420px, calc(100vw - 36px));
-  padding: 14px 16px;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 18px;
+  position: absolute; top: 12px; left: 12px; right: 12px;
+  display: flex; justify-content: space-between; align-items: flex-start;
+  padding: 0 4px;
+}
+
+#hud > div {
+  font-family: "Press Start 2P", cursive;
+  font-size: 11px; line-height: 1.4;
   background: var(--panel);
-  color: var(--ink);
-  backdrop-filter: blur(8px);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.18);
+  border: 1px solid var(--panel-border);
+  border-radius: 4px;
+  padding: 6px 10px;
+  min-width: 80px; text-align: center;
 }
 
-.title {
-  font-size: 1.1rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
+#souls { color: var(--souls); }
+#deaths { color: var(--blood); }
+
+#jump-cooldown {
+  position: absolute; bottom: 60px; left: 50%; transform: translateX(-50%);
+  width: 60px; height: 6px;
+  background: var(--panel); border: 1px solid var(--panel-border);
+  border-radius: 3px; overflow: hidden;
+}
+#jump-cooldown::before {
+  content: ""; display: block; height: 100%; width: 100%;
+  background: linear-gradient(90deg, var(--accent), #ffaa00);
+  transform-origin: left; transform: scaleX(0);
+  transition: transform 0.05s linear;
+}
+#jump-cooldown.ready::before { transform: scaleX(1); }
+
+#boss-bar {
+  position: absolute; top: 12px; left: 50%; transform: translateX(-50%);
+  width: 300px; height: 14px;
+  background: var(--panel); border: 2px solid var(--blood);
+  border-radius: 4px; overflow: hidden;
+}
+#boss-health {
+  height: 100%; width: 100%;
+  background: linear-gradient(90deg, var(--blood), #ff3300);
+  transform-origin: left; transition: transform 0.2s ease-out;
 }
 
-.hint {
-  margin-top: 8px;
-  line-height: 1.35;
-  font-size: 0.96rem;
+#powerup-slot {
+  position: absolute; bottom: 12px; right: 12px;
+  width: 56px; height: 56px;
+  background: var(--panel); border: 2px solid var(--panel-border);
+  border-radius: 8px; display: flex; align-items: center; justify-content: center;
+  font-family: "Press Start 2P", cursive; font-size: 10px; color: var(--accent);
 }
 
-.hint.small {
-  font-size: 0.82rem;
-  opacity: 0.8;
+#overlay {
+  position: fixed; inset: 0; z-index: 20;
+  background: rgba(0, 0, 0, 0.9);
+  display: flex; align-items: center; justify-content: center;
+  opacity: 0; visibility: hidden; transition: opacity 0.3s, visibility 0.3s;
 }
+#overlay.visible { opacity: 1; visibility: visible; }
+#overlay-content {
+  max-width: 90vw; max-height: 80vh; overflow-y: auto;
+  text-align: center; padding: 24px;
+}
+#overlay h1 { font-family: "Press Start 2P", cursive; font-size: 20px; margin-bottom: 16px; color: var(--accent); }
+#overlay p { font-size: 13px; line-height: 1.6; margin-bottom: 12px; color: #ccc; }
+#overlay .btn {
+  display: inline-block; margin-top: 16px; padding: 12px 28px;
+  font-family: "Press Start 2P", cursive; font-size: 11px;
+  background: var(--accent); color: #000; border: none; border-radius: 4px;
+  cursor: pointer; transition: background 0.1s, transform 0.05s;
+}
+#overlay .btn:hover { background: #ffe066; }
+#overlay .btn:active { transform: scale(0.98); }
+#overlay .btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-#status {
-  margin-top: 12px;
-  color: var(--accent);
-  font-weight: 700;
+#achievement-toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(100px);
+  z-index: 30; background: var(--panel); border: 2px solid var(--accent);
+  border-radius: 6px; padding: 12px 20px;
+  font-family: "Press Start 2P", cursive; font-size: 10px; color: var(--accent);
+  display: flex; align-items: center; gap: 10px; opacity: 0;
+  transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.3s;
+  box-shadow: 0 8px 32px rgba(0,0,0,0.6);
+}
+#achievement-toast.show { transform: translateX(-50%) translateY(0); opacity: 1; }
+#achievement-toast::before { content: "★"; animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.hidden { display: none !important; }
+
+@media (max-width: 600px) {
+  #hud > div { font-size: 9px; padding: 4px 8px; min-width: 60px; }
+  #boss-bar { width: 90vw; }
+  #overlay h1 { font-size: 14px; }
+  #overlay p { font-size: 11px; }
+  #overlay .btn { font-size: 9px; padding: 10px 20px; }
 }
