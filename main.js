@@ -105,36 +105,80 @@ if (location.protocol.startsWith('http')) {
   } catch {}
 }
 
-// Input handling
-window.addEventListener('keydown', (e) => {
-  if (e.repeat) return;
-  switch (e.code) {
-    case 'ArrowLeft': case 'KeyA': input.LEFT = true; break;
-    case 'ArrowRight': case 'KeyD': input.RIGHT = true; break;
-    case 'ArrowUp': case 'KeyW': case 'Space':
-      input.UP = true; input.JUMP = true; input.jumpPressed = true; input.jumpHeld = true;
-      if (e.code === 'Space') e.preventDefault();
-      break;
-    case 'ArrowDown': case 'KeyS': input.DOWN = true; break;
-    case 'ShiftLeft': case 'ShiftRight': input.RUN = true; break;
-    case 'KeyE': input.ACTION = true; break;
-    case 'Escape': input.PAUSE = true; break;
+// Input handling (code-tracked to avoid stuck keys on Shift/blur combos)
+const keysDown = new Set();
+const LEFT_CODES = new Set(['ArrowLeft', 'KeyA']);
+const RIGHT_CODES = new Set(['ArrowRight', 'KeyD']);
+const UP_CODES = new Set(['ArrowUp', 'KeyW', 'Space']);
+const DOWN_CODES = new Set(['ArrowDown', 'KeyS']);
+const RUN_CODES = new Set(['ShiftLeft', 'ShiftRight']);
+let lastHDir = 0; // -1 left, 1 right (last-pressed wins)
+
+function syncInputFromKeys() {
+  const left = [...LEFT_CODES].some((k) => keysDown.has(k));
+  const right = [...RIGHT_CODES].some((k) => keysDown.has(k));
+  if (left && right) {
+    // conflict: keep last pressed direction so character doesn't lock
+    input.LEFT = lastHDir < 0;
+    input.RIGHT = lastHDir > 0;
+  } else {
+    input.LEFT = left;
+    input.RIGHT = right;
   }
+  input.UP = [...UP_CODES].some((k) => keysDown.has(k));
+  input.DOWN = [...DOWN_CODES].some((k) => keysDown.has(k));
+  input.RUN = [...RUN_CODES].some((k) => keysDown.has(k));
+  input.JUMP = input.UP;
+  input.jumpHeld = input.UP;
+  input.ACTION = keysDown.has('KeyE');
+  input.PAUSE = keysDown.has('Escape');
+}
+
+function resetInput() {
+  keysDown.clear();
+  lastHDir = 0;
+  input.LEFT = input.RIGHT = input.UP = input.DOWN = false;
+  input.JUMP = input.RUN = input.ACTION = input.PAUSE = false;
+  input.jumpPressed = false;
+  input.jumpHeld = false;
+}
+
+window.addEventListener('keydown', (e) => {
+  const code = e.code;
+  const isGameKey = LEFT_CODES.has(code) || RIGHT_CODES.has(code) || UP_CODES.has(code) || DOWN_CODES.has(code) || RUN_CODES.has(code) || code === 'KeyE' || code === 'Escape';
+  if (isGameKey) e.preventDefault();
+
+  if (e.repeat) {
+    // keep held state consistent, but don't re-trigger one-frame presses
+    keysDown.add(code);
+    syncInputFromKeys();
+    return;
+  }
+
+  keysDown.add(code);
+  if (LEFT_CODES.has(code)) lastHDir = -1;
+  if (RIGHT_CODES.has(code)) lastHDir = 1;
+  if (UP_CODES.has(code)) input.jumpPressed = true; // one-frame, consumed in fixedUpdate
+  syncInputFromKeys();
 });
 
 window.addEventListener('keyup', (e) => {
-  switch (e.code) {
-    case 'ArrowLeft': case 'KeyA': input.LEFT = false; break;
-    case 'ArrowRight': case 'KeyD': input.RIGHT = false; break;
-    case 'ArrowUp': case 'KeyW': case 'Space':
-      input.UP = false; input.JUMP = false; input.jumpHeld = false;
-      break;
-    case 'ArrowDown': case 'KeyS': input.DOWN = false; break;
-    case 'ShiftLeft': case 'ShiftRight': input.RUN = false; break;
-    case 'KeyE': input.ACTION = false; break;
-    case 'Escape': input.PAUSE = false; break;
+  const code = e.code;
+  const isGameKey = LEFT_CODES.has(code) || RIGHT_CODES.has(code) || UP_CODES.has(code) || DOWN_CODES.has(code) || RUN_CODES.has(code) || code === 'KeyE' || code === 'Escape';
+  if (isGameKey) e.preventDefault();
+
+  keysDown.delete(code);
+  // if active direction was released but the other is still held, switch to it
+  if (LEFT_CODES.has(code) && ![...LEFT_CODES].some((k) => keysDown.has(k))) {
+    if ([...RIGHT_CODES].some((k) => keysDown.has(k))) lastHDir = 1;
   }
+  if (RIGHT_CODES.has(code) && ![...RIGHT_CODES].some((k) => keysDown.has(k))) {
+    if ([...LEFT_CODES].some((k) => keysDown.has(k))) lastHDir = -1;
+  }
+  syncInputFromKeys();
 });
+
+window.addEventListener('blur', resetInput);
 
 // ===== TOUCH BUTTON CONTROLS =====
 function setupTouchControls() {
