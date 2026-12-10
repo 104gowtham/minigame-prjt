@@ -1,0 +1,155 @@
+================================================================================
+GAME PLAN: "Dino Runner: The Lost Valley" — Souls Edition
+================================================================================
+
+DESCRIPTION
+-----------
+A web-based endless runner minigame inspired by the classic Chrome Dino game,
+but reimagined with Souls-like difficulty (punishing, precise, unforgiving),
+terrain-based traps, storyline progression, achievements, boss battles, and
+no checkpoints.
+
+TECHNOLOGY STACK
+----------------
+- HTML5 Canvas (rendering)
+- Vanilla JavaScript (game logic, no dependencies)
+- CSS3 (styling and layout)
+
+FILE STRUCTURE
+--------------
+z:/New folder/
+├── index.html   - Canvas element, UI overlays (death counter, souls counter,
+│                boss health bar, story text, achievement notifications)
+├── style.css    - Dark, oppressive aesthetic; minimal UI; death screen;
+│                responsive layout
+└── game.js      - Full game engine: biomes, traps, bosses, one-hit death,
+                 XP/souls loss on death, achievements, progression, power-ups
+
+CORE GAMEPLAY MECHANICS
+-----------------------
+1. ONE-HIT DEATH
+   - Any collision with obstacle, trap, or boss attack = instant game over.
+   - No health bar, no shields by default (shield power-up gives one-hit absorb).
+
+2. NO CHECKPOINTS
+   - Die anywhere, restart the current biome from the beginning.
+   - All unbanked XP/souls lost on death.
+
+3. SOULS / XP SYSTEM
+   - Earn souls by distance traveled and obstacles avoided.
+   - Souls can be spent on permanent upgrades between lives (if reaching a
+     safe zone/checkpoint biome transition).
+   - On death, all unbanked souls are lost (souls-like "corpse run" concept).
+
+4. JUMP COOLDOWN
+   - Jump has a brief recovery window; spam-jumping is punished.
+   - Requires frame-perfect precision on certain obstacles.
+
+5. AGGRESSIVE SPEED SCALING
+   - Game velocity increases rapidly over time.
+   - Minimal reaction windows as difficulty ramps up.
+
+6. UNPREDICTABLE PATTERNS
+   - Obstacle spawns mix ground, air, and combined threats.
+   - Minimal telegraphing on some hazards.
+
+TERRAIN-BASED TRAPS (ENVIRONMENTAL HAZARDS)
+-------------------------------------------
+1. SPIKE PITS
+   - Sudden floor spikes that cause instant death on contact.
+
+2. COLLAPSING PLATFORMS
+   - Ground crumbles after a brief telegraph window; player must move quickly.
+
+3. BOTTOMLESS PITS
+   - Gaps requiring precise jump timing and distance calculation.
+
+4. RISING LAVA / ACID
+   - Floor hazard that ascends over time, forcing upward movement.
+
+5. FALLING CEILINGS
+   - Overhead spikes that drop without warning from above.
+
+6. SWINGING BLADES
+   - Terrain-attached traps with rotating hitboxes that sweep across the path.
+
+BIOMES (4 ZONES)
+----------------
+1. DESERT — Hot sands, cactus obstacles, quicksand pits
+2. JUNGLE — Dense foliage, vine traps, jumping predators
+3. CRYSTAL CAVES — Shattering crystal spikes, falling stalactites
+4. VOLCANO RIM — Lava flows, falling ash, erupting geysers
+
+BOSS BATTLES
+------------
+- One boss at the end of each biome (4 total).
+- Multi-phase bosses with complex, evolving attack patterns.
+- One mistake resets the entire boss fight (no mid-fight checkpoints).
+- Boss health bar displayed at top of screen during encounters.
+
+STORYLINE
+---------
+- Narrative text displayed between biomes.
+- Premise: Your dino is escaping an erupting volcano, running across biomes
+  to reach the safety of the Lost Valley.
+- Text appears in an overlay that pauses gameplay until dismissed.
+
+ACHIEVEMENTS SYSTEM
+-------------------
+- Unlockable badges for:
+  * Distance milestones
+  * Boss defeats
+  * Trap avoidance streaks
+  * Speed run times
+  * Deathless biome completions
+- Achievements displayed in a menu; progress tracked persistently.
+
+POWER-UPS
+---------
+- SHIELD — Absorbs one hit (one-time use per pickup)
+- SPEED BOOST — Temporary velocity increase
+- MAGNET — Auto-collects nearby score orbs
+
+CONTROLS
+--------
+- Space / Up Arrow : Jump
+- Down Arrow       : Duck / slide under traps
+- Shift            : Use equipped power-up
+- Space / Click    : Restart on game over screen
+
+GAME STATES
+-----------
+1. START SCREEN — Title, instructions, start button
+2. STORY INTRO — Narrative text before first biome
+3. PLAYING — Active gameplay in current biome
+4. BOSS FIGHT — Boss arena encounter
+5. BIOME TRANSITION — Story text between zones
+6. GAME OVER — Death screen with souls counter, restart option
+7. ACHIEVEMENTS MENU — View unlocked badges
+
+UI ELEMENTS
+-----------
+- Score / distance counter (top left)
+- Souls / XP counter (top right)
+- Death counter (persistent, displayed on death screen)
+- Boss health bar (during boss fights)
+- Jump cooldown indicator (visual cue near player)
+- Achievement unlock notification (toast-style popup)
+
+DESIGN PHILOSOPHY
+-----------------
+- Punishing but fair: Deaths feel like the player's fault, not random.
+- Minimalist aesthetic: Dark colors, high contrast, readable UI.
+- No hand-holding: Players learn mechanics through failure and observation.
+- Replayability: Randomized obstacle patterns, achievement hunting, speed runs.
+
+IMPLEMENTATION NOTES
+--------------------
+- All assets generated programmatically (no external images/sounds required).
+- Canvas-based rendering for smooth 60 FPS gameplay.
+- LocalStorage optional for saving achievement progress between sessions.
+- Responsive canvas that fits window on desktop browsers.
+
+================================================================================
+END OF PLAN
+================================================================================
