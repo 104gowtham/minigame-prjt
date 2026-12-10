@@ -131,7 +131,7 @@ function syncInputFromKeys() {
   input.JUMP = input.UP;
   input.jumpHeld = input.UP;
   input.ACTION = keysDown.has('KeyE');
-  input.PAUSE = keysDown.has('Escape');
+  // PAUSE is one-frame (set on keydown), don't derive from held state
 }
 
 function resetInput() {
@@ -159,6 +159,7 @@ window.addEventListener('keydown', (e) => {
   if (LEFT_CODES.has(code)) lastHDir = -1;
   if (RIGHT_CODES.has(code)) lastHDir = 1;
   if (UP_CODES.has(code)) input.jumpPressed = true; // one-frame, consumed in fixedUpdate
+  if (code === 'Escape') input.PAUSE = true; // one-frame
   syncInputFromKeys();
 });
 
