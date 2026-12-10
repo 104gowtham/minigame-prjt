@@ -124,6 +124,107 @@ html, body {
 
 .hidden { display: none !important; }
 
+/* ===== MOBILE TOUCH CONTROLS ===== */
+#touch-controls {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 50;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  padding: 16px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+}
+
+.touch-zone {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+#touch-left .touch-zone {
+  flex-direction: row;
+  justify-content: center;
+}
+
+.touch-btn {
+  width: 64px;
+  height: 64px;
+  border: none;
+  border-radius: 16px;
+  background: var(--panel);
+  border: 2px solid var(--panel-border);
+  color: var(--fg);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: background 0.08s, transform 0.05s, border-color 0.08s, box-shadow 0.08s;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+}
+.touch-btn:active, .touch-btn.pressed {
+  background: var(--accent);
+  color: #000;
+  border-color: var(--accent);
+  transform: scale(0.92);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.1);
+}
+.touch-btn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.touch-btn-main {
+  width: 80px;
+  height: 80px;
+  border-radius: 20px;
+  background: linear-gradient(135deg, var(--accent), #ffaa00);
+  color: #000;
+  border-color: var(--accent);
+  box-shadow: 0 6px 24px rgba(255, 215, 0, 0.4), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+.touch-btn-main:active, .touch-btn-main.pressed {
+  background: linear-gradient(135deg, #ffaa00, var(--accent));
+  transform: scale(0.9);
+  box-shadow: 0 3px 12px rgba(255, 215, 0, 0.5), inset 0 1px 0 rgba(255,255,255,0.2);
+}
+
+.touch-btn-side {
+  width: 56px;
+  height: 56px;
+  border-radius: 14px;
+}
+
+/* Triangle layout for right zone (YouTube play button style) */
+#touch-right .touch-zone {
+  position: relative;
+}
+#touch-right #btn-jump {
+  position: relative;
+  z-index: 2;
+  margin-bottom: -28px; /* Pull side buttons up to form triangle */
+}
+#touch-right .touch-btn-side {
+  position: relative;
+  z-index: 1;
+}
+#touch-right #btn-duck { margin-right: 4px; }
+#touch-right #btn-attack { margin-left: 4px; }
+
+/* Show on mobile only */
+@media (hover: none) and (pointer: coarse) {
+  #touch-controls { display: flex !important; }
+}
+
+/* Hide on desktop */
+@media (hover: hover) and (pointer: fine) {
+  #touch-controls { display: none !important; }
+}
+
 @media (max-width: 600px) {
   #hud > div { font-size: 9px; padding: 4px 8px; min-width: 60px; }
   #boss-bar { width: 90vw; }
