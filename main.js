@@ -1,68 +1,553 @@
 /**
- * Dino Runner: The Lost Valley — Template Ready
- * Canvas + UI structure in place. Game logic not yet implemented.
+ * Dino Runner: The Lost Valley — Main Entry Point
+ * Game loop, state machine, camera, input, rendering
  */
 
+import { Player, PlayerState, PlayerConstants } from './player.js';
+import { Biome, BiomeConfig, LevelData, TileType, SpikePitTrap, CollapsingPlatformTrap, QuicksandTrap, RisingLava, StalactiteTrap, SwingingBladeTrap } from './terrain.js';
+
+// ============ CONSTANTS ============
+const GameState = {
+  START: 'start',
+  INTRO: 'intro',
+  PLAYING: 'playing',
+  BOSS: 'boss',
+  TRANSITION: 'transition',
+  OVER: 'over',
+  ACHIEVEMENTS: 'achievements',
+  PAUSED: 'paused'
+};
+
+const FIXED_DT = 1/60;
+const MAX_SUBSTEPS = 4;
+
+// ============ GLOBALS ============
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
 let width = 0, height = 0, dpr = 1;
+let currentState = GameState.START;
+let currentBiome = Biome.DESERT;
+let player = null;
+let camera = { x: 0, y: 0, shake: 0, shakeIntensity: 0 };
+let level = null;
+let traps = [];
+let risingLava = null;
+let souls = 0;
+let bankedSouls = 0;
+let deathCount = 0;
+let distanceTraveled = 0;
+let gameTime = 0;
+let lastFrameTime = 0;
+let accumulator = 0;
 
+// Input state
+const input = {
+  LEFT: false, RIGHT: false, UP: false, DOWN: false,
+  JUMP: false, RUN: false, ACTION: false, PAUSE: false,
+  jumpPressed: false, jumpHeld: false
+};
+
+// UI elements
+const scoreEl = document.getElementById('score');
+const soulsEl = document.getElementById('souls');
+const deathsEl = document.getElementById('deaths');
+const jumpCooldownEl = document.getElementById('jump-cooldown');
+const bossBarEl = document.getElementById('boss-bar');
+const bossHealthEl = document.getElementById('boss-health');
+const powerupSlotEl = document.getElementById('powerup-slot');
+const overlayEl = document.getElementById('overlay');
+const overlayContentEl = document.getElementById('overlay-content');
+const achievementToastEl = document.getElementById('achievement-toast');
+
+// ============ INIT ============
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
   width = canvas.width = Math.floor(window.innerWidth * dpr);
   height = canvas.height = Math.floor(window.innerHeight * dpr);
   canvas.style.width = window.innerWidth + 'px';
   canvas.style.height = window.innerHeight + 'px';
-  ctx.scale(dpr, dpr);
-  drawPlaceholder();
 }
 window.addEventListener('resize', resize);
 resize();
 
-function drawPlaceholder() {
-  const cw = canvas.width / dpr;
-  const ch = canvas.height / dpr;
-  ctx.clearRect(0, 0, cw, ch);
-  
-  // Dark vignette background
-  const grad = ctx.createRadialGradient(cw/2, ch/2, 0, cw/2, ch/2, Math.max(cw, ch));
-  grad.addColorStop(0, '#1a1a1a');
-  grad.addColorStop(1, '#050505');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, cw, ch);
-  
-  // Title
-  ctx.font = 'bold 24px "Press Start 2P", cursive';
-  ctx.fillStyle = '#ffd700';
-  ctx.textAlign = 'center';
-  ctx.fillText('DINO RUNNER', cw/2, ch/2 - 40);
-  
-  // Subtitle
-  ctx.font = '12px "Space Mono", monospace';
-  ctx.fillStyle = '#888';
-  ctx.fillText('The Lost Valley — Souls Edition', cw/2, ch/2 - 10);
-  
-  // Status
-  ctx.font = '11px "Space Mono", monospace';
-  ctx.fillStyle = '#555';
-  ctx.fillText('Template ready — game logic pending', cw/2, ch/2 + 30);
-  ctx.fillText('Edit main.js to implement', cw/2, ch/2 + 50);
+// Live reload (dev server)
+if (location.protocol.startsWith('http')) {
+  try {
+    const es = new EventSource('/__livereload');
+    es.onmessage = (e) => { if (e.data === 'reload') location.reload(); };
+    es.onerror = () => {};
+  } catch {}
 }
 
-// Show UI shell
-document.getElementById('ui').classList.remove('hidden');
+// Input handling
+window.addEventListener('keydown', (e) => {
+  if (e.repeat) return;
+  switch (e.code) {
+    case 'ArrowLeft': case 'KeyA': input.LEFT = true; break;
+    case 'ArrowRight': case 'KeyD': input.RIGHT = true; break;
+    case 'ArrowUp': case 'KeyW': case 'Space':
+      input.UP = true; input.JUMP = true; input.jumpPressed = true; input.jumpHeld = true;
+      if (e.code === 'Space') e.preventDefault();
+      break;
+    case 'ArrowDown': case 'KeyS': input.DOWN = true; break;
+    case 'ShiftLeft': case 'ShiftRight': input.RUN = true; break;
+    case 'KeyE': input.ACTION = true; break;
+    case 'Escape': input.PAUSE = true; break;
+  }
+});
 
-// Expose basic API for future implementation
-window.DinoRunner = {
-  canvas, ctx,
-  get width() { return canvas.width / dpr; },
-  get height() { return canvas.height / dpr; },
-  resize,
-  states: {
-    START: 'start', INTRO: 'intro', PLAYING: 'playing',
-    BOSS: 'boss', TRANSITION: 'transition', OVER: 'over', ACHIEVEMENTS: 'achievements'
+window.addEventListener('keyup', (e) => {
+  switch (e.code) {
+    case 'ArrowLeft': case 'KeyA': input.LEFT = false; break;
+    case 'ArrowRight': case 'KeyD': input.RIGHT = false; break;
+    case 'ArrowUp': case 'KeyW': case 'Space':
+      input.UP = false; input.JUMP = false; input.jumpHeld = false;
+      break;
+    case 'ArrowDown': case 'KeyS': input.DOWN = false; break;
+    case 'ShiftLeft': case 'ShiftRight': input.RUN = false; break;
+    case 'KeyE': input.ACTION = false; break;
+    case 'Escape': input.PAUSE = false; break;
+  }
+});
+
+// Touch controls (basic)
+let touchStartX = 0;
+canvas.addEventListener('touchstart', (e) => {
+  if (e.touches.length === 1) {
+    touchStartX = e.touches[0].clientX;
+    input.JUMP = true; input.jumpPressed = true; input.jumpHeld = true;
+  }
+}, { passive: true });
+canvas.addEventListener('touchmove', (e) => {
+  if (e.touches.length === 1) {
+    const dx = e.touches[0].clientX - touchStartX;
+    input.LEFT = dx < -30;
+    input.RIGHT = dx > 30;
+  }
+}, { passive: true });
+canvas.addEventListener('touchend', () => {
+  input.LEFT = false; input.RIGHT = false;
+  input.JUMP = false; input.jumpHeld = false;
+});
+
+// ============ STATE MACHINE ============
+function changeState(newState) {
+  currentState = newState;
+  console.log('[State]', newState);
+
+  switch (newState) {
+    case GameState.START:
+      showOverlay('DINO RUNNER', 'The Lost Valley — Souls Edition', 'Press SPACE to begin');
+      break;
+    case GameState.INTRO:
+      showOverlay('CHAPTER 1: DESERT', 'The volcano erupts. You run.', 'Press SPACE to enter');
+      break;
+    case GameState.PLAYING:
+      hideOverlay();
+      initLevel(currentBiome);
+      break;
+    case GameState.OVER:
+      showOverlay('YOU DIED', `Souls lost: ${souls}<br>Total deaths: ${deathCount + 1}`, 'Press SPACE to try again', true);
+      break;
+    case GameState.TRANSITION:
+      bankedSouls += souls;
+      souls = 0;
+      showOverlay('BIOME COMPLETE', `Souls banked: ${bankedSouls}`, 'Press SPACE to continue');
+      break;
+  }
+}
+
+function showOverlay(title, text, btnText, isDeath = false) {
+  overlayContentEl.innerHTML = `
+    <h1>${title}</h1>
+    <p>${text}</p>
+    <button class="btn" id="overlay-btn">${btnText}</button>
+  `;
+  overlayEl.classList.add('visible');
+  document.getElementById('overlay-btn').onclick = () => {
+    overlayEl.classList.remove('visible');
+    if (isDeath) {
+      deathCount++;
+      souls = 0;
+      changeState(GameState.INTRO);
+    } else if (currentState === GameState.START) {
+      changeState(GameState.INTRO);
+    } else if (currentState === GameState.INTRO) {
+      changeState(GameState.PLAYING);
+    } else if (currentState === GameState.TRANSITION) {
+      advanceBiome();
+    }
+  };
+}
+
+function hideOverlay() {
+  overlayEl.classList.remove('visible');
+}
+
+function advanceBiome() {
+  const biomes = [Biome.DESERT, Biome.JUNGLE, Biome.CAVES, Biome.VOLCANO];
+  const idx = biomes.indexOf(currentBiome);
+  if (idx < biomes.length - 1) {
+    currentBiome = biomes[idx + 1];
+    changeState(GameState.INTRO);
+  } else {
+    // Game complete
+    showOverlay('VICTORY', `You reached the Lost Valley!<br>Total souls: ${bankedSouls}<br>Deaths: ${deathCount}`, 'Play again');
+  }
+}
+
+// ============ LEVEL INIT ============
+function initLevel(biome) {
+  level = LevelData[biome];
+  const config = BiomeConfig[biome];
+
+  // Spawn player
+  const spawn = level.spawn || { x: 100, y: 600 };
+  player = new Player(spawn.x, spawn.y);
+
+  // Reset traps
+  traps = (level.traps || []).map(t => {
+    // Clone trap instances
+    if (t instanceof SpikePitTrap) return new SpikePitTrap(t.x, t.y, t.w);
+    if (t instanceof CollapsingPlatformTrap) return new CollapsingPlatformTrap(t.x, t.y, t.w);
+    if (t instanceof QuicksandTrap) return new QuicksandTrap(t.x, t.y, t.w, t.h);
+    if (t instanceof StalactiteTrap) return new StalactiteTrap(t.x, t.y, t.w, t.fallDistance);
+    if (t instanceof SwingingBladeTrap) return new SwingingBladeTrap(t.pivotX, t.pivotY, t.length);
+    return t;
+  });
+
+  // Rising lava for volcano
+  if (biome === Biome.VOLCANO) {
+    risingLava = new RisingLava(level.height + 100, 20);
+  } else {
+    risingLava = null;
+  }
+
+  // Camera
+  camera.x = Math.max(0, player.pos.x - width / dpr / 2);
+  camera.y = Math.max(0, player.pos.y - height / dpr / 2);
+
+  // Reset timers
+  gameTime = 0;
+  distanceTraveled = 0;
+  lastFrameTime = performance.now();
+  accumulator = 0;
+}
+
+// ============ WORLD QUERIES (for player collision) ============
+const world = {
+  getSolidsInBounds(bounds) {
+    const results = [];
+    const expanded = { x: bounds.x - 50, y: bounds.y - 50, w: bounds.w + 100, h: bounds.h + 100 };
+    for (const solid of level.solids) {
+      if (solid.type === TileType.SOLID && aabbOverlap(expanded, solid)) {
+        results.push(solid);
+      }
+    }
+    return results;
+  },
+  getOneWayPlatformsInBounds(bounds) {
+    const results = [];
+    const expanded = { x: bounds.x - 20, y: bounds.y - 20, w: bounds.w + 40, h: bounds.h + 40 };
+    for (const plat of level.oneWayPlatforms) {
+      if (aabbOverlap(expanded, plat)) results.push(plat);
+    }
+    return results;
   }
 };
 
-console.log('[Dino Runner] Template loaded. Canvas ready.', window.DinoRunner);
+function aabbOverlap(a, b) {
+  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+}
+
+// ============ GAME LOOP ============
+function gameLoop(timestamp) {
+  const dt = Math.min((timestamp - lastFrameTime) / 1000, 0.1);
+  lastFrameTime = timestamp;
+
+  accumulator += dt;
+  let subSteps = 0;
+
+  while (accumulator >= FIXED_DT && subSteps < MAX_SUBSTEPS) {
+    fixedUpdate(FIXED_DT);
+    accumulator -= FIXED_DT;
+    subSteps++;
+  }
+
+  const alpha = accumulator / FIXED_DT;
+  render(alpha);
+
+  requestAnimationFrame(gameLoop);
+}
+
+function fixedUpdate(dt) {
+  if (currentState !== GameState.PLAYING && currentState !== GameState.BOSS) return;
+
+  gameTime += dt;
+
+  // Update input for player
+  player.updateInput(input, dt);
+  player.update(dt, world);
+
+  // Update traps
+  for (const trap of traps) trap.update(dt);
+  if (risingLava) risingLava.update(dt);
+
+  // Check trap collisions
+  checkHazards();
+
+  // Check collectibles
+  checkCollectibles();
+
+  // Camera follow
+  updateCamera(dt);
+
+  // Check biome exit
+  if (player.pos.x >= level.width - 200) {
+    changeState(GameState.TRANSITION);
+  }
+
+  // Update distance
+  distanceTraveled = Math.max(distanceTraveled, player.pos.x);
+
+  // Handle pause
+  if (input.PAUSE) {
+    input.PAUSE = false;
+    changeState(GameState.PAUSED);
+  }
+}
+
+function checkHazards() {
+  const bounds = player.getBounds();
+  const cx = player.pos.x;
+  const cy = player.pos.y;
+
+  // Spike pits, collapsing platforms, etc.
+  for (const trap of traps) {
+    if (trap.isLethal && trap.isLethal(cx, cy)) {
+      if (player.takeDamage()) {
+        changeState(GameState.OVER);
+        return;
+      }
+    }
+  }
+
+  // Rising lava
+  if (risingLava && risingLava.isLethal(cx, cy)) {
+    if (player.takeDamage()) changeState(GameState.OVER);
+  }
+
+  // Fall off world
+  if (cy > level.height + 200) {
+    if (player.takeDamage()) changeState(GameState.OVER);
+  }
+}
+
+function checkCollectibles() {
+  const bounds = player.getBounds();
+  for (let i = level.collectibles.length - 1; i >= 0; i--) {
+    const c = level.collectibles[i];
+    if (aabbOverlap(bounds, { x: c.x - 8, y: c.y - 8, w: 16, h: 16 })) {
+      souls += c.value || 10;
+      level.collectibles.splice(i, 1);
+      showAchievement(`+${c.value} SOULS`);
+    }
+  }
+}
+
+function updateCamera(dt) {
+  const cw = width / dpr;
+  const ch = height / dpr;
+  const targetX = Math.max(0, Math.min(level.width - cw, player.pos.x - cw / 2));
+  const targetY = Math.max(0, Math.min(level.height - ch, player.pos.y - ch / 2));
+
+  camera.x += (targetX - camera.x) * Math.min(1, dt * 8);
+  camera.y += (targetY - camera.y) * Math.min(1, dt * 8);
+
+  // Screen shake
+  if (camera.shake > 0) {
+    camera.shake -= dt;
+    camera.shakeIntensity *= 0.9;
+    camera.x += (Math.random() - 0.5) * camera.shakeIntensity * 20;
+    camera.y += (Math.random() - 0.5) * camera.shakeIntensity * 20;
+  }
+}
+
+// ============ RENDER ============
+function render(alpha) {
+  const cw = width / dpr;
+  const ch = height / dpr;
+
+  ctx.save();
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, cw, ch);
+
+  // Camera transform
+  ctx.translate(-camera.x, -camera.y);
+
+  // Background
+  drawBackground();
+
+  // Level solids
+  drawSolids();
+
+  // One-way platforms
+  drawOneWayPlatforms();
+
+  // Traps
+  for (const trap of traps) trap.render(ctx, camera, BiomeConfig[currentBiome]);
+
+  // Rising lava
+  if (risingLava) risingLava.render(ctx, camera, ch);
+
+  // Collectibles
+  drawCollectibles();
+
+  // Player (interpolated)
+  player.render(ctx, camera);
+
+  ctx.restore();
+
+  // UI (screen space)
+  drawUI();
+}
+
+function drawBackground() {
+  const config = BiomeConfig[currentBiome];
+  const cw = width / dpr;
+  const ch = height / dpr;
+
+  // Gradient sky
+  const grad = ctx.createLinearGradient(0, camera.y, 0, camera.y + ch);
+  grad.addColorStop(0, config.bgColors[0]);
+  grad.addColorStop(0.5, config.bgColors[1]);
+  grad.addColorStop(1, config.bgColors[2]);
+  ctx.fillStyle = grad;
+  ctx.fillRect(camera.x, camera.y, cw, ch);
+
+  // Parallax layers (simple)
+  ctx.fillStyle = config.fogColor + '40';
+  for (let i = 0; i < 5; i++) {
+    const lx = camera.x * 0.1 + i * 400 + gameTime * 10;
+    const ly = camera.y + ch * 0.6 + i * 50;
+    ctx.fillRect(lx % (cw + 400) - 200, ly, 200, 100);
+  }
+}
+
+function drawSolids() {
+  const config = BiomeConfig[currentBiome];
+  for (const solid of level.solids) {
+    if (solid.type !== TileType.SOLID) continue;
+    ctx.fillStyle = config.groundColor;
+    ctx.fillRect(solid.x, solid.y, solid.w, solid.h);
+    // Top highlight
+    ctx.fillStyle = lighten(config.groundColor, 20);
+    ctx.fillRect(solid.x, solid.y, solid.w, 4);
+  }
+}
+
+function drawOneWayPlatforms() {
+  const config = BiomeConfig[currentBiome];
+  for (const plat of level.oneWayPlatforms) {
+    ctx.fillStyle = config.platformColor;
+    ctx.fillRect(plat.x, plat.y, plat.w, plat.h);
+    // Top line
+    ctx.strokeStyle = lighten(config.platformColor, 30);
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(plat.x, plat.y);
+    ctx.lineTo(plat.x + plat.w, plat.y);
+    ctx.stroke();
+    // Subtle arrow indicators
+    ctx.fillStyle = 'rgba(255,255,255,0.2)';
+    for (let x = plat.x + 10; x < plat.x + plat.w; x += 20) {
+      ctx.beginPath();
+      ctx.moveTo(x, plat.y + 4);
+      ctx.lineTo(x + 4, plat.y + 10);
+      ctx.lineTo(x + 8, plat.y + 4);
+      ctx.fill();
+    }
+  }
+}
+
+function drawCollectibles() {
+  for (const c of level.collectibles) {
+    const pulse = 1 + 0.2 * Math.sin(Date.now() / 200);
+    ctx.save();
+    ctx.translate(c.x, c.y);
+    ctx.scale(pulse, pulse);
+    // Soul orb
+    const grad = ctx.createRadialGradient(0, 0, 0, 0, 0, 12);
+    grad.addColorStop(0, '#ffd700');
+    grad.addColorStop(1, '#ff6b35');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, 12, 0, Math.PI * 2);
+    ctx.fill();
+    // Inner glow
+    ctx.fillStyle = 'rgba(255,255,255,0.5)';
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+function drawUI() {
+  const cw = width / dpr;
+  const ch = height / dpr;
+
+  // HUD updates
+  scoreEl.textContent = Math.floor(distanceTraveled / 10);
+  soulsEl.textContent = souls;
+  deathsEl.textContent = deathCount;
+
+  // Jump cooldown indicator
+  if (player) {
+    const canJump = player.onGround || player.coyoteTimer > 0 || player.onWall;
+    jumpCooldownEl.classList.toggle('ready', canJump);
+    jumpCooldownEl.classList.toggle('hidden', !canJump && player.state !== PlayerState.JUMP && player.state !== PlayerState.FALL);
+  }
+
+  // Stamina bar (draw manually)
+  if (player && (player.stamina < PlayerConstants.MAX_STAMINA || input.RUN)) {
+    drawStaminaBar();
+  }
+}
+
+function drawStaminaBar() {
+  const cw = width / dpr;
+  const barW = 200, barH = 8;
+  const x = cw / 2 - barW / 2;
+  const y = ch - 40;
+
+  ctx.fillStyle = 'rgba(0,0,0,0.7)';
+  ctx.fillRect(x, y, barW, barH);
+  ctx.fillStyle = '#ffd700';
+  ctx.fillRect(x, y, barW * (player.stamina / PlayerConstants.MAX_STAMINA), barH);
+  ctx.strokeStyle = '#333';
+  ctx.lineWidth = 1;
+  ctx.strokeRect(x, y, barW, barH);
+}
+
+function showAchievement(text) {
+  achievementToastEl.textContent = text;
+  achievementToastEl.classList.add('show');
+  setTimeout(() => achievementToastEl.classList.remove('show'), 2500);
+}
+
+// ============ UTILS ============
+function lighten(hex, percent) {
+  const num = parseInt(hex.replace('#', ''), 16);
+  const r = Math.min(255, (num >> 16) + percent);
+  const g = Math.min(255, ((num >> 8) & 0xFF) + percent);
+  const b = Math.min(255, (num & 0xFF) + percent);
+  return `#${(r << 16 | g << 8 | b).toString(16).padStart(6, '0')}`;
+}
+
+// ============ START ============
+changeState(GameState.START);
+requestAnimationFrame(gameLoop);
+
+console.log('[Dino Runner] Initialized. State:', currentState);
