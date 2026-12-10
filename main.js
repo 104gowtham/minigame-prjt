@@ -746,7 +746,7 @@ function updateDebug() {
     debugEl.textContent = `State: ${currentState}\nPlayer: not spawned\nBiome: ${currentBiome}`;
     return;
   }
-  debugEl.textContent = `State: ${currentState}\nBiome: ${currentBiome}\nPos: ${player.pos.x.toFixed(0)}, ${player.pos.y.toFixed(0)}\nVel: ${player.vel.x.toFixed(0)}, ${player.vel.y.toFixed(0)}\nState: ${player.state}\nGround: ${player.onGround}\nWall: ${player.onWall}\nStamina: ${player.stamina.toFixed(0)}\nTraps: ${traps.length}\nTime: ${gameTime.toFixed(1)}`;
+  debugEl.textContent = `State: ${currentState}\nBiome: ${currentBiome}\nPos: ${player.pos.x.toFixed(0)}, ${player.pos.y.toFixed(0)}\nVel: ${player.vel.x.toFixed(0)}, ${player.vel.y.toFixed(0)}\nPState: ${player.state}\nGround: ${player.onGround} Wall: ${player.onWall}\nStamina: ${player.stamina.toFixed(0)}\nInput: L=${input.LEFT} R=${input.RIGHT} U=${input.UP} D=${input.DOWN} RUN=${input.RUN} JP=${input.jumpPressed}\nKeys: ${[...keysDown].join(',')}\nTraps: ${traps.length} Time: ${gameTime.toFixed(1)}`;
 }
 setInterval(updateDebug, 100);
 
