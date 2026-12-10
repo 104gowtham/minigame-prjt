@@ -25,14 +25,6 @@ const MAX_SUBSTEPS = 4;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
-// IMMEDIATE TEST DRAW - confirms canvas works
-ctx.fillStyle = '#1a0a0a';
-ctx.fillRect(0, 0, canvas.width, canvas.height);
-ctx.fillStyle = '#ffd700';
-ctx.font = '24px monospace';
-ctx.textAlign = 'center';
-ctx.fillText('CANVAS WORKS - Dino Runner loading...', canvas.width/2, canvas.height/2);
-
 let width = 0, height = 0, dpr = 1;
 let currentState = GameState.START;
 let currentBiome = Biome.DESERT;
@@ -75,6 +67,14 @@ function resize() {
   height = canvas.height = Math.floor(window.innerHeight * dpr);
   canvas.style.width = window.innerWidth + 'px';
   canvas.style.height = window.innerHeight + 'px';
+  
+  // Test draw after resize (canvas now has correct dimensions)
+  ctx.fillStyle = '#1a0a0a';
+  ctx.fillRect(0, 0, width, height);
+  ctx.fillStyle = '#ffd700';
+  ctx.font = '24px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText('CANVAS WORKS - Dino Runner loading...', width/2, height/2);
 }
 window.addEventListener('resize', resize);
 resize();
