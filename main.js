@@ -345,20 +345,31 @@ function gameLoop(timestamp) {
 }
 
 function fixedUpdate(dt) {
+// State transition cooldown to prevent action lock
+let stateTransitionCooldown = 0;
+
   // Handle state transitions for non-playing states FIRST
   if (currentState === GameState.START || currentState === GameState.INTRO || currentState === GameState.OVER) {
     // Reset one-frame input flags
     const wasJumpPressed = input.jumpPressed;
     input.jumpPressed = false;
 
+    // Cooldown to prevent rapid transitions
+    if (stateTransitionCooldown > 0) {
+      stateTransitionCooldown -= dt;
+    }
+
     // SPACE to dismiss overlay from START/INTRO/OVER
-    if (wasJumpPressed) {
+    if (wasJumpPressed && stateTransitionCooldown <= 0) {
       console.log('[fixedUpdate] SPACE pressed in state:', currentState);
+      stateTransitionCooldown = 0.3; // 300ms cooldown
       if (currentState === GameState.START) changeState(GameState.INTRO);
       else if (currentState === GameState.INTRO) changeState(GameState.PLAYING);
       else if (currentState === GameState.OVER) { deathCount++; souls = 0; changeState(GameState.INTRO); }
     }
     return;
+  } else {
+    stateTransitionCooldown = 0;
   }
 
   if (currentState !== GameState.PLAYING && currentState !== GameState.BOSS) return;
