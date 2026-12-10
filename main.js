@@ -317,7 +317,15 @@ function fixedUpdate(dt) {
   // Handle pause
   if (input.PAUSE) {
     input.PAUSE = false;
-    changeState(GameState.PAUSED);
+    if (currentState === GameState.PLAYING || currentState === GameState.BOSS) {
+      changeState(GameState.PAUSED);
+    }
+  }
+
+  // SPACE to dismiss overlay from START/INTRO/OVER
+  if (input.jumpPressed && (currentState === GameState.START || currentState === GameState.INTRO || currentState === GameState.OVER)) {
+    input.jumpPressed = false;
+    document.getElementById('overlay-btn')?.click();
   }
 }
 
@@ -552,5 +560,28 @@ function lighten(hex, percent) {
 // ============ START ============
 changeState(GameState.START);
 requestAnimationFrame(gameLoop);
+
+// Debug overlay
+const debugEl = document.createElement('div');
+debugEl.id = 'debug-overlay';
+debugEl.style.cssText = 'position:fixed;top:10px;right:10px;background:rgba(0,0,0,0.8);color:#0f0;padding:10px;font-family:monospace;font-size:11px;z-index:1000;pointer-events:none;border:1px solid #0f0;border-radius:4px;';
+document.body.appendChild(debugEl);
+
+function updateDebug() {
+  if (!player) {
+    debugEl.textContent = `State: ${currentState}\nPlayer: not spawned\nBiome: ${currentBiome}`;
+    return;
+  }
+  debugEl.textContent = `State: ${currentState}\nBiome: ${currentBiome}\nPos: ${player.pos.x.toFixed(0)}, ${player.pos.y.toFixed(0)}\nVel: ${player.vel.x.toFixed(0)}, ${player.vel.y.toFixed(0)}\nState: ${player.state}\nGround: ${player.onGround}\nWall: ${player.onWall}\nStamina: ${player.stamina.toFixed(0)}\nTraps: ${traps.length}\nTime: ${gameTime.toFixed(1)}`;
+}
+setInterval(updateDebug, 100);
+
+// Global error handler
+window.addEventListener('error', (e) => {
+  console.error('Global error:', e.error);
+  debugEl.style.background = 'rgba(150,0,0,0.9)';
+  debugEl.style.borderColor = '#f00';
+  debugEl.textContent += '\n\nERROR: ' + (e.error?.message || e.message);
+});
 
 console.log('[Dino Runner] Initialized. State:', currentState);
