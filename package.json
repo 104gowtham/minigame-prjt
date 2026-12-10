@@ -1,4 +1,10 @@
 {
+  "name": "minigame-prjt",
+  "private": true,
+  "scripts": {
+    "sync": "node scripts/sync.mjs",
+    "sync:fast": "set SYNC_PULL_MS=10000&& set SYNC_DEBOUNCE_MS=1500&& node scripts/sync.mjs"
+  },
   "dependencies": {
     "opencode-ai": "^1.19.6"
   }
