@@ -25,6 +25,14 @@ const MAX_SUBSTEPS = 4;
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 
+// IMMEDIATE TEST DRAW - confirms canvas works
+ctx.fillStyle = '#1a0a0a';
+ctx.fillRect(0, 0, canvas.width, canvas.height);
+ctx.fillStyle = '#ffd700';
+ctx.font = '24px monospace';
+ctx.textAlign = 'center';
+ctx.fillText('CANVAS WORKS - Dino Runner loading...', canvas.width/2, canvas.height/2);
+
 let width = 0, height = 0, dpr = 1;
 let currentState = GameState.START;
 let currentBiome = Biome.DESERT;
