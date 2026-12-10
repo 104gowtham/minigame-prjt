@@ -94,15 +94,19 @@ controls.addEventListener("unlock", () => {
   if (!won) statusEl.textContent = "Click to play";
 });
 
-// Live-reload (local dev server): refresh on file changes
-if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
-  const es = new EventSource("/__livereload");
-  es.onmessage = (e) => {
-    if (e.data === "reload") location.reload();
-  };
-  es.onerror = () => {
-    // server may be restarting; browser will retry automatically
-  };
+// Live-reload (dev server): refresh on file changes
+if (location.protocol.startsWith("http")) {
+  try {
+    const es = new EventSource("/__livereload");
+    es.onmessage = (e) => {
+      if (e.data === "reload") location.reload();
+    };
+    es.onerror = () => {
+      // server may be restarting; browser will retry automatically
+    };
+  } catch {
+    // no live reload available
+  }
 }
 
 function resolveCollisionsX(pos) {
