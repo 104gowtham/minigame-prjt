@@ -114,9 +114,15 @@ export class Player {
       if (this.invincibleTimer <= 0) this.invincible = false;
     }
 
-    this.handleMovement(dt);
-    this.handleJump(dt);
+    // Handle slide FIRST so it takes precedence over movement
     this.handleSlide(dt);
+    
+    // Only handle movement if not sliding
+    if (this.state !== PlayerState.SLIDE) {
+      this.handleMovement(dt);
+    }
+    
+    this.handleJump(dt);
     this.applyGravity(dt);
     this.checkCollisions(world);
     this.updateState();
@@ -235,6 +241,9 @@ export class Player {
     // Duck (standing still + down)
     if (DOWN && !moving && this.onGround) {
       this.state = PlayerState.DUCK;
+    } else if (this.state === PlayerState.DUCK && !DOWN) {
+      // Exit duck when DOWN released
+      this.state = PlayerState.IDLE;
     }
   }
 

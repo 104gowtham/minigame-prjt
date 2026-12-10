@@ -344,23 +344,19 @@ function gameLoop(timestamp) {
   requestAnimationFrame(gameLoop);
 }
 
-function fixedUpdate(dt) {
-// State transition cooldown to prevent action lock
+// State transition cooldown (module scope, not reset each frame)
 let stateTransitionCooldown = 0;
 
+function fixedUpdate(dt) {
   // Handle state transitions for non-playing states FIRST
   if (currentState === GameState.START || currentState === GameState.INTRO || currentState === GameState.OVER) {
-    // Reset one-frame input flags
-    const wasJumpPressed = input.jumpPressed;
-    input.jumpPressed = false;
-
     // Cooldown to prevent rapid transitions
     if (stateTransitionCooldown > 0) {
       stateTransitionCooldown -= dt;
     }
 
-    // SPACE to dismiss overlay from START/INTRO/OVER
-    if (wasJumpPressed && stateTransitionCooldown <= 0) {
+    // SPACE to dismiss overlay from START/INTRO/OVER (use raw input before player consumes it)
+    if (input.jumpPressed && stateTransitionCooldown <= 0) {
       console.log('[fixedUpdate] SPACE pressed in state:', currentState);
       stateTransitionCooldown = 0.3; // 300ms cooldown
       if (currentState === GameState.START) changeState(GameState.INTRO);
@@ -376,11 +372,12 @@ let stateTransitionCooldown = 0;
 
   gameTime += dt;
 
-  // Reset one-frame input flags
+  // Update input for player FIRST (so it can consume jumpPressed for jump buffer)
+  player.updateInput(input, dt);
+  
+  // THEN reset one-frame input flags
   input.jumpPressed = false;
 
-  // Update input for player
-  player.updateInput(input, dt);
   player.update(dt, world);
 
   // Update traps
