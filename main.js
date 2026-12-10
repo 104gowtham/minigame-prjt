@@ -345,6 +345,22 @@ function gameLoop(timestamp) {
 }
 
 function fixedUpdate(dt) {
+  // Handle state transitions for non-playing states FIRST
+  if (currentState === GameState.START || currentState === GameState.INTRO || currentState === GameState.OVER) {
+    // Reset one-frame input flags
+    const wasJumpPressed = input.jumpPressed;
+    input.jumpPressed = false;
+
+    // SPACE to dismiss overlay from START/INTRO/OVER
+    if (wasJumpPressed) {
+      console.log('[fixedUpdate] SPACE pressed in state:', currentState);
+      if (currentState === GameState.START) changeState(GameState.INTRO);
+      else if (currentState === GameState.INTRO) changeState(GameState.PLAYING);
+      else if (currentState === GameState.OVER) { deathCount++; souls = 0; changeState(GameState.INTRO); }
+    }
+    return;
+  }
+
   if (currentState !== GameState.PLAYING && currentState !== GameState.BOSS) return;
 
   gameTime += dt;
@@ -383,14 +399,6 @@ function fixedUpdate(dt) {
     if (currentState === GameState.PLAYING || currentState === GameState.BOSS) {
       changeState(GameState.PAUSED);
     }
-  }
-
-  // SPACE to dismiss overlay from START/INTRO/OVER
-  if (input.jumpPressed && (currentState === GameState.START || currentState === GameState.INTRO || currentState === GameState.OVER)) {
-    input.jumpPressed = false;
-    if (currentState === GameState.START) changeState(GameState.INTRO);
-    else if (currentState === GameState.INTRO) changeState(GameState.PLAYING);
-    else if (currentState === GameState.OVER) { deathCount++; souls = 0; changeState(GameState.INTRO); }
   }
 }
 
