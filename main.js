@@ -94,6 +94,17 @@ controls.addEventListener("unlock", () => {
   if (!won) statusEl.textContent = "Click to play";
 });
 
+// Live-reload (local dev server): refresh on file changes
+if (location.hostname === "localhost" || location.hostname === "127.0.0.1") {
+  const es = new EventSource("/__livereload");
+  es.onmessage = (e) => {
+    if (e.data === "reload") location.reload();
+  };
+  es.onerror = () => {
+    // server may be restarting; browser will retry automatically
+  };
+}
+
 function resolveCollisionsX(pos) {
   playerBox.setFromCenterAndSize(pos, PLAYER_HALF.clone().multiplyScalar(2));
   for (const box of colliders) {
