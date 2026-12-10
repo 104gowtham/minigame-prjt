@@ -63,18 +63,35 @@ const achievementToastEl = document.getElementById('achievement-toast');
 // ============ INIT ============
 function resize() {
   dpr = Math.min(window.devicePixelRatio || 1, 2);
-  width = canvas.width = Math.floor(window.innerWidth * dpr);
-  height = canvas.height = Math.floor(window.innerHeight * dpr);
-  canvas.style.width = window.innerWidth + 'px';
-  canvas.style.height = window.innerHeight + 'px';
+  const cssWidth = window.innerWidth;
+  const cssHeight = window.innerHeight;
+  width = canvas.width = Math.floor(cssWidth * dpr);
+  height = canvas.height = Math.floor(cssHeight * dpr);
+  canvas.style.width = cssWidth + 'px';
+  canvas.style.height = cssHeight + 'px';
   
   // Test draw after resize (canvas now has correct dimensions)
+  console.log('[resize] CSS:', cssWidth, 'x', cssHeight, 'Canvas:', width, 'x', height, 'dpr:', dpr);
   ctx.fillStyle = '#1a0a0a';
   ctx.fillRect(0, 0, width, height);
   ctx.fillStyle = '#ffd700';
-  ctx.font = '24px monospace';
+  const fontSize = Math.max(16, Math.min(32, cssWidth / 20));
+  ctx.font = `${fontSize}px monospace`;
   ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
   ctx.fillText('CANVAS WORKS - Dino Runner loading...', width/2, height/2);
+  
+  // Also draw a crosshair at center for debugging
+  ctx.strokeStyle = '#ff0000';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(width/2 - 20, height/2);
+  ctx.lineTo(width/2 + 20, height/2);
+  ctx.moveTo(width/2, height/2 - 20);
+  ctx.lineTo(width/2, height/2 + 20);
+  ctx.stroke();
+  
+  console.log('[resize] Test draw complete, text at:', width/2, height/2, 'font:', fontSize);
 }
 window.addEventListener('resize', resize);
 resize();
@@ -371,7 +388,9 @@ function fixedUpdate(dt) {
   // SPACE to dismiss overlay from START/INTRO/OVER
   if (input.jumpPressed && (currentState === GameState.START || currentState === GameState.INTRO || currentState === GameState.OVER)) {
     input.jumpPressed = false;
-    document.getElementById('overlay-btn')?.click();
+    if (currentState === GameState.START) changeState(GameState.INTRO);
+    else if (currentState === GameState.INTRO) changeState(GameState.PLAYING);
+    else if (currentState === GameState.OVER) { deathCount++; souls = 0; changeState(GameState.INTRO); }
   }
 }
 
@@ -440,34 +459,82 @@ function render(alpha) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, cw, ch);
 
-  // Camera transform
-  ctx.translate(-camera.x, -camera.y);
+  // State-specific rendering
+  if (currentState === GameState.PLAYING || currentState === GameState.BOSS) {
+    // Camera transform
+    ctx.translate(-camera.x, -camera.y);
 
-  // Background
-  drawBackground();
+    // Background
+    drawBackground();
 
-  // Level solids
-  drawSolids();
+    // Level solids
+    drawSolids();
 
-  // One-way platforms
-  drawOneWayPlatforms();
+    // One-way platforms
+    drawOneWayPlatforms();
 
-  // Traps
-  for (const trap of traps) trap.render(ctx, camera, BiomeConfig[currentBiome]);
+    // Traps
+    for (const trap of traps) trap.render(ctx, camera, BiomeConfig[currentBiome]);
 
-  // Rising lava
-  if (risingLava) risingLava.render(ctx, camera, ch);
+    // Rising lava
+    if (risingLava) risingLava.render(ctx, camera, ch);
 
-  // Collectibles
-  drawCollectibles();
+    // Collectibles
+    drawCollectibles();
 
-  // Player (interpolated)
-  player.render(ctx, camera);
+    // Player (interpolated)
+    if (player) player.render(ctx, camera);
 
-  ctx.restore();
+    ctx.restore();
 
-  // UI (screen space)
-  drawUI();
+    // UI (screen space)
+    drawUI();
+  } else {
+    // START, INTRO, OVER, TRANSITION, ACHIEVEMENTS, PAUSED - show centered loading/title
+    ctx.restore();
+    drawLoadingScreen(cw, ch);
+  }
+}
+
+function drawLoadingScreen(cw, ch) {
+  // Dark background
+  ctx.fillStyle = '#0d0d0d';
+  ctx.fillRect(0, 0, cw, ch);
+
+  // Centered text
+  ctx.fillStyle = '#ffd700';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  
+  const fontSize = Math.max(18, Math.min(36, cw / 18));
+  ctx.font = `bold ${fontSize}px "Press Start 2P", cursive`;
+  ctx.fillText('DINO RUNNER', cw/2, ch/2 - 60);
+  
+  ctx.font = `${Math.max(12, fontSize * 0.5)}px "Space Mono", monospace`;
+  ctx.fillStyle = '#ccc';
+  ctx.fillText('The Lost Valley — Souls Edition', cw/2, ch/2 - 10);
+  
+  ctx.font = `${Math.max(11, fontSize * 0.4)}px "Space Mono", monospace`;
+  ctx.fillStyle = '#888';
+  if (currentState === GameState.START) {
+    ctx.fillText('Press SPACE or tap JUMP to begin', cw/2, ch/2 + 50);
+  } else if (currentState === GameState.INTRO) {
+    ctx.fillText('Press SPACE or tap JUMP to enter Desert', cw/2, ch/2 + 50);
+  } else if (currentState === GameState.OVER) {
+    ctx.fillText('Press SPACE or tap JUMP to try again', cw/2, ch/2 + 50);
+  } else {
+    ctx.fillText('Loading...', cw/2, ch/2 + 50);
+  }
+
+  // Crosshair for debugging
+  ctx.strokeStyle = 'rgba(255,0,0,0.3)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(cw/2 - 30, ch/2);
+  ctx.lineTo(cw/2 + 30, ch/2);
+  ctx.moveTo(cw/2, ch/2 - 30);
+  ctx.lineTo(cw/2, ch/2 + 30);
+  ctx.stroke();
 }
 
 function drawBackground() {
