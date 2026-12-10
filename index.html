@@ -3,29 +3,30 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Low-Poly Parkour (Three.js)</title>
+  <title>Dino Runner: The Lost Valley</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="./style.css" />
 </head>
 <body>
-  <div id="hud">
-    <div class="title">LOW-POLY PARKOUR</div>
-    <div class="hint">WASD to move · Space to jump · Mouse to look</div>
-    <div class="hint small">Click the scene to lock mouse</div>
-    <div id="status">Reach the glowing platform</div>
+  <canvas id="game"></canvas>
+  <div id="ui" class="hidden">
+    <div id="hud">
+      <div id="score">0</div>
+      <div id="souls">0</div>
+      <div id="deaths">0</div>
+    </div>
+    <div id="jump-cooldown" class="hidden" aria-hidden="true"></div>
+    <div id="boss-bar" class="hidden" aria-hidden="true">
+      <div id="boss-health"></div>
+    </div>
+    <div id="powerup-slot" class="hidden" aria-hidden="true"></div>
   </div>
-  <canvas id="c"></canvas>
-
-  <script type="importmap">
-    {
-      "imports": {
-        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
-        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
-      }
-    }
-  </script>
+  <div id="overlay" class="hidden">
+    <div id="overlay-content"></div>
+  </div>
+  <div id="achievement-toast" class="hidden" aria-live="polite"></div>
   <script type="module" src="./main.js"></script>
 </body>
 </html>
