@@ -1,59 +1,267 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Dino Runner: The Lost Valley</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Space+Mono&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./style.css" />
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Dino Runner: The Lost Valley</title>
+<style>
+  :root { color-scheme: dark; --ink:#f5eddb; --panel:#171923eF; --accent:#ffca66; }
+  * { box-sizing:border-box }
+  html,body { margin:0;width:100%;height:100%;overflow:hidden;background:#10131b;color:var(--ink);
+    font:15px system-ui,sans-serif;touch-action:none }
+  canvas { width:100%;height:100%;display:block }
+  #hud { position:fixed;inset:12px auto auto 12px;padding:9px 12px;border:1px solid #ffffff35;
+    border-radius:8px;background:#121520cc;text-shadow:1px 2px #000;line-height:1.65;pointer-events:none }
+  #bossHud { display:none;position:fixed;top:13px;left:50%;transform:translateX(-50%);width:min(360px,55vw);
+    padding:8px;background:#10131bdd;border:1px solid #ffffff55;border-radius:8px;text-align:center }
+  #bossTrack { height:12px;background:#38252b;margin-top:5px;border-radius:8px;overflow:hidden }
+  #bossBar { width:100%;height:100%;background:#ed5252;transition:width .12s }
+  #toast { position:fixed;left:50%;bottom:19%;transform:translateX(-50%);padding:9px 15px;
+    background:#111520eF;border:1px solid #ffffff40;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none }
+  #overlay { position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:#080a10c9;
+    text-align:center;padding:20px }
+  #card { max-width:610px;padding:26px;background:var(--panel);border:1px solid #ffffff38;border-radius:14px;
+    box-shadow:0 15px 70px #0009 }
+  h1 { margin:0 0 8px;color:var(--accent) }
+  button { border:0;border-radius:8px;padding:12px 20px;margin:8px;background:var(--accent);color:#20160d;
+    font-weight:800;font-size:15px;cursor:pointer }
+  .muted { color:#c8c3b9;line-height:1.55 }
+  #touch { display:none;position:fixed;inset:auto 0 16px;pointer-events:none }
+  .pad { position:absolute;display:flex;gap:9px;pointer-events:auto }
+  .pad.left { left:14px;bottom:0 }.pad.right { right:14px;bottom:0 }
+  .touchbtn { width:58px;height:58px;border:1px solid #ffffff55;border-radius:50%;background:#171923aa;
+    color:white;font-size:20px;user-select:none;touch-action:none }
+  @media(pointer:coarse) { #touch { display:block } }
+</style>
 </head>
 <body>
-  <canvas id="game"></canvas>
-  <div id="ui" class="hidden">
-    <div id="hud">
-      <div id="score">0</div>
-      <div id="souls">0</div>
-      <div id="deaths">0</div>
-    </div>
-    <div id="jump-cooldown" class="hidden" aria-hidden="true"></div>
-    <div id="boss-bar" class="hidden" aria-hidden="true">
-      <div id="boss-health"></div>
-    </div>
-    <div id="powerup-slot" class="hidden" aria-hidden="true"></div>
+<canvas id="game"></canvas>
+<div id="hud"></div>
+<div id="bossHud">SAND WORM<div id="bossTrack"><div id="bossBar"></div></div></div>
+<div id="toast"></div>
+<div id="overlay"><div id="card"></div></div>
+<div id="touch">
+  <div class="pad left">
+    <button class="touchbtn" data-key="ArrowLeft">◀</button>
+    <button class="touchbtn" data-key="ArrowRight">▶</button>
   </div>
-  <div id="overlay" class="hidden">
-    <div id="overlay-content"></div>
+  <div class="pad right">
+    <button class="touchbtn" data-key="Space">▲</button>
+    <button class="touchbtn" data-key="ArrowDown">▼</button>
+    <button class="touchbtn" data-key="KeyE">⚔</button>
   </div>
-  <div id="achievement-toast" class="hidden" aria-live="polite"></div>
+</div>
+<script>
+(() => {
+'use strict';
+const canvas=document.querySelector('#game'),ctx=canvas.getContext('2d');
+const hud=document.querySelector('#hud'),overlay=document.querySelector('#overlay'),card=document.querySelector('#card');
+const bossHud=document.querySelector('#bossHud'),bossBar=document.querySelector('#bossBar'),toastEl=document.querySelector('#toast');
+const FIXED=1/60, LEVEL=4000, FLOOR=500;
+let W=innerWidth,H=innerHeight,dpr=1,last=0,acc=0,toastTimer=0;
+function resize(){W=innerWidth;H=innerHeight;dpr=Math.min(devicePixelRatio||1,2);canvas.width=W*dpr;canvas.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+addEventListener('resize',resize);resize();
 
-  <!-- Mobile Touch Controls -->
-  <div id="touch-controls" class="hidden">
-    <!-- Left side: Movement -->
-    <div id="touch-left" class="touch-zone">
-      <button id="btn-left" class="touch-btn" aria-label="Move Left">
-        <svg viewBox="0 0 24 24" width="28" height="28"><path d="M15 18l-6-6 6-6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button id="btn-right" class="touch-btn" aria-label="Move Right">
-        <svg viewBox="0 0 24 24" width="28" height="28"><path d="M9 18l6-6-6-6" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </div>
+const keys=new Set(),pressed=new Set();
+const input={
+  down(code){return keys.has(code)},
+  just(code){return pressed.has(code)},
+  get dir(){const l=keys.has('ArrowLeft')||keys.has('KeyA'),r=keys.has('ArrowRight')||keys.has('KeyD');return l&&r?this.lastDir:(l?-1:r?1:0)},
+  lastDir:1
+};
+const prevent=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space']);
+addEventListener('keydown',e=>{
+  if(prevent.has(e.code))e.preventDefault();
+  if(!keys.has(e.code))pressed.add(e.code);
+  keys.add(e.code);
+  if(e.code==='ArrowLeft'||e.code==='KeyA')input.lastDir=-1;
+  if(e.code==='ArrowRight'||e.code==='KeyD')input.lastDir=1;
+  if(e.code==='Escape')togglePause();
+});
+addEventListener('keyup',e=>keys.delete(e.code));
+addEventListener('blur',()=>{keys.clear();pressed.clear()});
+document.querySelectorAll('.touchbtn').forEach(b=>{
+  const k=b.dataset.key;
+  b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);if(!keys.has(k))pressed.add(k);keys.add(k);
+    if(k==='ArrowLeft')input.lastDir=-1;if(k==='ArrowRight')input.lastDir=1});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>keys.delete(k));
+});
 
-    <!-- Right side: Jump/Duck/Attack in triangle (YouTube play style) -->
-    <div id="touch-right" class="touch-zone">
-      <button id="btn-jump" class="touch-btn touch-btn-main" aria-label="Jump">
-        <svg viewBox="0 0 24 24" width="32" height="32"><path d="M5 12h14M12 5l7 7-7 7" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button id="btn-duck" class="touch-btn touch-btn-side" aria-label="Duck/Slide">
-        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 5v14M5 19h14" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-      <button id="btn-attack" class="touch-btn touch-btn-side" aria-label="Attack/Action">
-        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M12 2v20M2 12h20" stroke="currentColor" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
-      </button>
-    </div>
-  </div>
+const saved=JSON.parse(localStorage.getItem('lostValley')||'{}');
+const game={state:'START',time:0,runTime:0,deaths:saved.deaths||0,souls:0,bank:saved.bank||0,
+  distance:0,camera:0,shake:0,debug:false,checkpoint:60,corpse:null,toast:'',toastT:0,
+  achievements:saved.achievements||[],power:'none',powerT:0,boss:{x:3700,hp:8,max:8,clock:0,phase:'idle',phaseT:0,hitCd:0,alive:true}};
+const player={x:60,y:300,w:24,h:38,vx:0,vy:0,face:1,ground:false,wall:false,
+  stamina:100,coyote:0,jumpBuf:0,jumpHold:0,slideT:0,sliding:false,iframes:0,dead:false};
+const platforms=[],traps=[],souls=[],pickups=[];
+function platform(x,y,w,h=18,type='rock'){platforms.push({x,y,w,h,type})}
+function trap(x,y,w,h,type,delay=0){traps.push({x,y,w,h,type,clock:-delay,phase:'telegraph',danger:false,fallY:y})}
+function buildWorld(){
+  platforms.length=traps.length=souls.length=pickups.length=0;
+  // Intentional gaps; every gap has a nearby jumpable landing platform.
+  const gaps=[[500,570],[1120,1200],[1810,1885],[2510,2590],[3190,3270]];
+  let start=0;
+  for(const [a,b] of [...gaps,[LEVEL,LEVEL+1]]){if(a>start)platform(start,FLOOR,a-start,40,'ground');start=b}
+  [[250,400,100],[680,430,120],[850,365,110],[1250,405,130],[1450,340,140],
+   [1930,420,130],[2130,355,120],[2640,415,130],[2830,350,140],[3320,420,150],[3500,385,180]]
+    .forEach(([x,y,w])=>platform(x,y,w,18,'ledge'));
+  // Four biome sections; hazard shapes are visible during their telegraph.
+  const specs=[
+    [360,'spike'],[760,'stalactite'],[970,'blade'],[1370,'quicksand'],[1580,'spike'],
+    [2030,'stalactite'],[2290,'blade'],[2710,'spike'],[2970,'quicksand'],[3390,'stalactite']
+  ];
+  specs.forEach(([x,type],i)=>{
+    const y=type==='stalactite'?210:FLOOR-22;
+    trap(x,y,type==='blade'?76:68,type==='stalactite'?90:22,type,i*.13);
+  });
+  [220,720,1020,1480,2070,2350,2780,3050,3450].forEach((x,i)=>souls.push({x,y:FLOOR-90-(i%2)*50,taken:false}));
+  [['shield',900],['feather',2200],['magnet',3100]].forEach(([kind,x])=>pickups.push({kind,x,y:FLOOR-75,taken:false}));
+}
+buildWorld();
 
-  <script type="module" src="./main.js"></script>
+function showToast(text){toastEl.textContent=text;toastEl.style.opacity=1;toastTimer=2.1}
+function persist(){localStorage.setItem('lostValley',JSON.stringify({deaths:game.deaths,bank:game.bank,achievements:game.achievements}))}
+function achievement(id,label){
+  if(game.achievements.includes(id))return;
+  game.achievements.push(id);persist();showToast('Achievement: '+label);
+}
+function setState(s){game.state=s;overlay.style.display=['START','PAUSED','OVER','WIN'].includes(s)?'flex':'none'}
+function menu(){
+ const titles={START:'Dino Runner: The Lost Valley',PAUSED:'Paused',OVER:'The valley claims another life',WIN:'The Lost Valley is yours'};
+ const controls='<p class="muted">A/D or ←/→ move · Space / W / ↑ jump (hold for height)<br>S / ↓ duck or slide · Shift sprint · E attack · Esc pause</p>';
+ card.innerHTML='<h1>'+titles[game.state]+'</h1>'+controls+
+  (game.state==='START'?'<p class="muted">Four biomes. Telegraphs always give you at least half a second.</p>':'')+
+  (game.state==='OVER'?'<p>Run souls: '+game.souls+' · Banked: '+game.bank+'</p>':'')+
+  (game.state==='WIN'?'<p>Run souls: '+game.souls+' · Banked: '+game.bank+'</p>':'')+
+  '<button id="mainBtn">'+(game.state==='PAUSED'?'RESUME':game.state==='START'?'ENTER THE VALLEY':'PLAY AGAIN')+'</button>'+
+  '<p class="muted">Press F1 to toggle debug HUD. Audio is generated locally after starting.</p>';
+ document.querySelector('#mainBtn').onclick=()=>{if(game.state==='PAUSED')setState('PLAYING');else newRun()};
+}
+function newRun(){
+  game.souls=0;game.time=0;game.runTime=0;game.distance=0;game.checkpoint=60;game.corpse=null;game.power='none';
+  game.boss={x:3700,hp:8,max:8,clock:0,phase:'idle',phaseT:0,hitCd:0,alive:true};
+  Object.assign(player,{x:60,y:300,vx:0,vy:0,ground:false,stamina:100,coyote:0,jumpBuf:0,jumpHold:0,sliding:false,slideT:0,iframes:0});
+  buildWorld();bossHud.style.display='none';setState('PLAYING');
+}
+function togglePause(){if(game.state==='PLAYING'||game.state==='BOSS'){game.resumeState=game.state;setState('PAUSED');menu()}else if(game.state==='PAUSED'){setState(game.resumeState||'PLAYING')}}
+addEventListener('keydown',e=>{if(e.code==='F1'){game.debug=!game.debug;e.preventDefault()}});
+function box(a,b){return a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y}
+function die(){
+  if(player.iframes>0||game.state==='OVER'||game.state==='WIN')return;
+  game.deaths++;const lost=Math.floor(game.souls/2);game.souls-=lost;
+  if(lost)game.corpse={x:player.x,y:player.y,souls:lost};
+  player.x=game.checkpoint;player.y=300;player.vx=player.vy=0;player.iframes=1.2;player.stamina=100;
+  game.shake=14;showToast(lost?'You fell. Recover the lost souls.':'You fell.');persist();
+  if(game.deaths===1)achievement('first-fall','First Fall');
+}
+function update(dt){
+  if(game.state!=='PLAYING'&&game.state!=='BOSS')return;
+  game.time+=dt;game.runTime+=dt;
+  if(input.just('Space')||input.just('ArrowUp')||input.just('KeyW'))player.jumpBuf=.11;
+  else player.jumpBuf=Math.max(0,player.jumpBuf-dt);
+  const dir=input.dir,run=(keys.has('ShiftLeft')||keys.has('ShiftRight'))&&player.stamina>0;
+  const max=run?220:120,acc=player.ground?900:420,dec=player.ground?1100:500;
+  if(dir){player.face=dir;player.vx+=dir*acc*dt;player.vx=Math.max(-max,Math.min(max,player.vx))}
+  else if(!player.sliding){player.vx=Math.abs(player.vx)<dec*dt?0:player.vx-Math.sign(player.vx)*dec*dt}
+  if(run){player.stamina=Math.max(0,player.stamina-15*dt)}else player.stamina=Math.min(100,player.stamina+25*dt);
+  const duck=keys.has('ArrowDown')||keys.has('KeyS');
+  if(duck&&player.ground&&Math.abs(player.vx)>60&&!player.sliding){player.sliding=true;player.slideT=.5;player.vx=player.face*300}
+  if(player.sliding){player.slideT-=dt;player.vx=player.face*Math.max(80,Math.abs(player.vx)-440*dt);if(player.slideT<=0||!player.ground)player.sliding=false}
+  player.w=player.sliding||duck&&player.ground?30:24;player.h=player.sliding||duck&&player.ground?20:38;
+  if(player.ground)player.coyote=.1;else player.coyote=Math.max(0,player.coyote-dt);
+  if(player.jumpBuf>0&&player.coyote>0&&!player.sliding){player.vy=-380;player.jumpBuf=0;player.coyote=0;player.jumpHold=.18;player.ground=false}
+  if(player.jumpHold>0&&(keys.has('Space')||keys.has('ArrowUp')||keys.has('KeyW'))&&player.vy<0){player.vy-=780*dt;player.jumpHold-=dt}
+  player.vy=Math.min(800,player.vy+1400*dt);
+  // Resolve horizontal and vertical collisions independently.
+  player.x+=player.vx*dt;player.x=Math.max(0,Math.min(LEVEL-player.w,player.x));
+  for(const p of platforms)if(box(player,p)){if(player.vx>0)player.x=p.x-player.w;else if(player.vx<0)player.x=p.x+p.w;player.vx=0;player.sliding=false}
+  const oldBottom=player.y+player.h;player.y+=player.vy*dt;player.ground=false;player.wall=false;
+  for(const p of platforms)if(box(player,p)){
+    if(player.vy>=0&&oldBottom<=p.y+12){player.y=p.y-player.h;player.vy=0;player.ground=true}
+    else if(player.vy<0&&p.type!=='ground'){player.y=p.y+p.h;player.vy=0}
+  }
+  if(player.y>900)die();
+  player.iframes=Math.max(0,player.iframes-dt);
+  game.distance=Math.max(game.distance,player.x);
+  if(player.x>1050)game.checkpoint=1080;if(player.x>2100)game.checkpoint=1900;if(player.x>3000)game.checkpoint=2600;
+  // Hazard cycle: telegraph -> active -> off. Telegraph never falls below 0.5 seconds.
+  for(const t of traps){
+    t.clock+=dt;if(t.clock<0)continue;
+    const tele=t.type==='stalactite'?1.8:t.type==='blade'?1.3:1.2;
+    const active=t.type==='stalactite'?1.1:0.8,cycle=tele+active+.9,phase=t.clock%cycle;
+    t.phase=phase<tele?'telegraph':phase<tele+active?'active':'off';
+    if(t.type==='stalactite'&&t.phase==='active')t.fallY=Math.min(FLOOR-15,t.y+(phase-tele)*520);
+    else t.fallY=t.y;
+    const hb={x:t.x,y:t.type==='stalactite'?t.fallY:t.y,w:t.w,h:t.h};
+    if(t.phase==='active'&&t.type!=='quicksand'&&box(player,hb))die();
+    if(t.phase==='active'&&t.type==='quicksand'&&box(player,hb))player.vx*=.75;
+  }
+  for(const s of souls)if(!s.taken&&box(player,{x:s.x,y:s.y,w:20,h:24})){s.taken=true;game.souls++;showToast('+1 soul')}
+  if(game.corpse&&box(player,{x:game.corpse.x,y:game.corpse.y,w:38,h:50})){game.souls+=game.corpse.souls;game.corpse=null;showToast('Souls recovered')}
+  for(const p of pickups)if(!p.taken&&box(player,{x:p.x,y:p.y,w:24,h:28})){p.taken=true;game.power=p.kind;game.powerT=12;showToast(p.kind+' power · 12s')}
+  if(game.powerT>0){game.powerT-=dt;if(game.power==='magnet')for(const s of souls)if(!s.taken&&Math.abs(s.x-player.x)<150){s.taken=true;game.souls++}}
+  if(game.souls>=5)achievement('soul-seeker','Soul Seeker');
+  if(player.x>=3500&&game.boss.alive){game.state='BOSS';bossHud.style.display='block'}
+  if(game.state==='BOSS'&&game.boss.alive)updateBoss(dt);
+  const target=Math.max(0,Math.min(LEVEL-W,player.x-W*.38));
+  game.camera+=(target-game.camera)*Math.min(1,dt*7);
+  game.shake*=Math.pow(.04,dt);
+}
+function updateBoss(dt){
+  const b=game.boss;b.clock+=dt;b.hitCd=Math.max(0,b.hitCd-dt);b.x=3690+Math.sin(b.clock*.75)*65;
+  b.phaseT-=dt;
+  if(b.phaseT<=0){if(b.phase==='idle'){b.phase='telegraph';b.phaseT=1.1;showToast('Worm attack — jump or retreat!')}
+    else if(b.phase==='telegraph'){b.phase='attack';b.phaseT=.48}
+    else{b.phase='idle';b.phaseT=1.1}}
+  const attackBox={x:b.x-95,y:FLOOR-70,w:190,h:70};
+  if(b.phase==='attack'&&box(player,attackBox))die();
+  if(input.just('KeyE')&&b.hitCd<=0&&Math.abs((player.x+player.w/2)-(b.x+b.w/2))<90&&Math.abs(player.y-(FLOOR-70))<85){
+    b.hp--;b.hitCd=.45;game.shake=5;showToast('Hit!');if(b.hp<=0){b.alive=false;game.bank+=game.souls;game.souls=0;persist();achievement('worm-slayer','Worm Slayer');bossHud.style.display='none';setState('WIN');menu()}
+  }
+  bossBar.style.width=(100*b.hp/b.max)+'%';
+}
+function biome(x){return x<1000?['DESERT','#d99552','#f1c579']:x<2000?['JUNGLE','#32634b','#a1c56d']:x<3000?['CRYSTAL CAVES','#283659','#83d5ed']:['VOLCANO RIM','#552e36','#ff8760']}
+function draw(){
+  const [name,sky,sun]=biome(player.x);const shake=game.shake?((Math.random()-.5)*game.shake):0;
+  ctx.save();ctx.translate(-game.camera+shake,shake);
+  ctx.fillStyle=sky;ctx.fillRect(game.camera-20,0,W+40,H);
+  // Parallax ridges
+  ctx.fillStyle='#11182755';for(let i=-1;i<8;i++){let x=game.camera*.3+i*230;ctx.beginPath();ctx.moveTo(x,H*.65);ctx.lineTo(x+110,H*.28+(i%3)*27);ctx.lineTo(x+240,H*.65);ctx.fill()}
+  ctx.fillStyle=sun;ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(game.camera+W*.82,90,34,0,Math.PI*2);ctx.fill();ctx.globalAlpha=1;
+  for(const p of platforms){ctx.fillStyle=p.type==='ground'?'#493c36':'#745b49';ctx.fillRect(p.x,p.y,p.w,p.h);ctx.fillStyle='#d5a16b';ctx.fillRect(p.x,p.y,p.w,4)}
+  for(const t of traps){
+    const warn=t.phase==='telegraph',active=t.phase==='active',y=t.type==='stalactite'?t.fallY:t.y;
+    if(warn){ctx.fillStyle='#ff343480';ctx.fillRect(t.x,t.y,t.w,t.h);ctx.fillStyle='#ffe6a1';ctx.font='12px monospace';ctx.fillText('!',t.x+t.w/2,t.y-6)}
+    else if(active){ctx.fillStyle=t.type==='quicksand'?'#ae8b36':'#ff3939';ctx.fillRect(t.x,y,t.w,t.h)}
+    else{ctx.fillStyle='#34343c';ctx.fillRect(t.x,t.y,t.w,t.h)}
+    if(t.type==='blade'){ctx.strokeStyle=warn?'#ffe48a':'#d8e0e8';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(t.x+t.w/2,t.y-65);ctx.lineTo(t.x+t.w/2+(warn?0:Math.sin(game.time*8)*35),t.y+12);ctx.stroke()}
+  }
+  for(const s of souls)if(!s.taken){ctx.fillStyle='#ffe176';ctx.beginPath();ctx.arc(s.x+10,s.y+12+Math.sin(game.time*4+s.x)*4,8,0,7);ctx.fill()}
+  for(const p of pickups)if(!p.taken){ctx.fillStyle=p.kind==='shield'?'#74e9ff':p.kind==='feather'?'#f6f0dc':'#d38bff';ctx.fillRect(p.x,p.y,22,26);ctx.fillStyle='#111';ctx.font='11px monospace';ctx.fillText(p.kind[0].toUpperCase(),p.x+7,p.y+17)}
+  if(game.corpse){ctx.fillStyle='#ffe176';ctx.globalAlpha=.65;ctx.fillRect(game.corpse.x,game.corpse.y,30,12);ctx.globalAlpha=1}
+  const b=game.boss;if(b.alive&&player.x>3380){ctx.fillStyle=b.phase==='telegraph'?'#ffb36d':b.phase==='attack'?'#ff4040':'#8e543d';ctx.fillRect(b.x,FLOOR-78,76,78);ctx.fillStyle='#ffdd8c';ctx.fillRect(b.x+48,FLOOR-60,8,7);
+    if(b.phase==='telegraph'){ctx.fillStyle='#ff453b55';ctx.fillRect(b.x-95,FLOOR-70,190,70)}}
+  if(!(player.iframes>0&&Math.floor(game.time*18)%2===0)){
+    ctx.fillStyle=game.power==='shield'&&game.powerT>0?'#7ce8ff':'#42bfe4';
+    ctx.fillRect(player.x,player.y,player.w,player.h);
+    ctx.fillStyle='#fff';ctx.fillRect(player.x+(player.face>0?player.w-7:3),player.y+7,4,4);
+    ctx.fillStyle='#16475a';ctx.fillRect(player.x+4,player.y+player.h-5,6,5);ctx.fillRect(player.x+player.w-10,player.y+player.h-5,6,5);
+  }
+  ctx.restore();
+  const mins=Math.floor(game.time/60),secs=Math.floor(game.time%60);
+  hud.innerHTML=`<b>${name}</b><br>Souls: ${game.souls} · Bank: ${game.bank} · Deaths: ${game.deaths}<br>Stamina: ${Math.round(player.stamina)} · Power: ${game.powerT>0?game.power:'—'}<br>Time: ${mins}:${String(secs).padStart(2,'0')} · Distance: ${Math.floor(game.distance/100)}m`;
+  if(game.debug)hud.innerHTML+=`<br>State: ${game.state} · x:${Math.round(player.x)} · v:${Math.round(player.vx)},${Math.round(player.vy)}`;
+}
+function frame(now){
+  if(!last)last=now;let dt=Math.min(.1,(now-last)/1000);last=now;acc+=dt;let n=0;
+  while(acc>=FIXED&&n<4){update(FIXED);acc-=FIXED;n++}
+  if(n===4)acc=0;
+  if(toastTimer>0){toastTimer-=dt;if(toastTimer<=0)toastEl.style.opacity=0}
+  draw();pressed.clear();requestAnimationFrame(frame)
+}
+function start(){setState('START');menu();requestAnimationFrame(frame)}
+start();
+})();
+</script>
 </body>
 </html>

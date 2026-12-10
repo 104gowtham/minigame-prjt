@@ -1,11 +1,10 @@
 {
-  "name": "minigame-prjt",
+  "name": "dino-runner-lost-valley",
+  "version": "1.0.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "sync": "node scripts/sync.mjs",
-    "sync:fast": "set SYNC_PULL_MS=10000&& set SYNC_DEBOUNCE_MS=1500&& node scripts/sync.mjs"
-  },
-  "dependencies": {
-    "opencode-ai": "^1.19.6"
+    "dev": "node scripts/dev-server.mjs",
+    "sync": "node scripts/sync.mjs"
   }
 }
