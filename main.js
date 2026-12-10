@@ -286,6 +286,9 @@ function fixedUpdate(dt) {
 
   gameTime += dt;
 
+  // Reset one-frame input flags
+  input.jumpPressed = false;
+
   // Update input for player
   player.updateInput(input, dt);
   player.update(dt, world);
